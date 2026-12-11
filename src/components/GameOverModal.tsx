@@ -78,6 +78,8 @@ export function GameOverModal({
           <span>Prigrizki: {stats.snacks}</span>
           <span aria-hidden="true">·</span>
           <span>Ščiti: {stats.shieldsUsed}</span>
+          <span aria-hidden="true">·</span>
+          <span>Banane: {stats.bananasDodged}</span>
         </div>
 
         {/* Actions */}

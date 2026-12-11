@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Flag, Home, Pause, Play, RotateCcw, Shield, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import {
+  drawBananko,
+  drawBananaProjectile,
   drawBonusItem,
   drawCharacter,
   drawFloatingTexts,
@@ -19,6 +21,8 @@ import { GameOverModal } from './components/GameOverModal';
 import { StartMenu } from './components/StartMenu';
 import {
   AmbientParticle,
+  BananaProjectile,
+  BanankoEntity,
   BonusItem,
   BonusType,
   CharacterId,
@@ -137,13 +141,18 @@ interface GameEngineState {
   stars: number;
   snacks: number;
   shieldsUsed: number;
+  bananasDodged: number;
   nextObstacleId: number;
   nextBonusId: number;
   nextMilestoneId: number;
+  nextBanankoId: number;
+  nextBananaId: number;
   lastGapY: number;
   obstacles: Obstacle[];
   milestones: LevelMilestone[];
   bonuses: BonusItem[];
+  banankos: BanankoEntity[];
+  bananas: BananaProjectile[];
   particles: Particle[];
   floatingTexts: FloatingText[];
   ambientParticles: AmbientParticle[];
@@ -171,6 +180,7 @@ export default function App() {
     stars: 0,
     snacks: 0,
     shieldsUsed: 0,
+    bananasDodged: 0,
     isNewRecord: false,
   });
 
@@ -208,13 +218,18 @@ export default function App() {
     stars: 0,
     snacks: 0,
     shieldsUsed: 0,
+    bananasDodged: 0,
     nextObstacleId: 1,
     nextBonusId: 1,
     nextMilestoneId: 1,
+    nextBanankoId: 1,
+    nextBananaId: 1,
     lastGapY: PLAYABLE_HEIGHT * 0.46,
     obstacles: [],
     milestones: [],
     bonuses: [],
+    banankos: [],
+    bananas: [],
     particles: [],
     floatingTexts: [],
     ambientParticles: createAmbientParticles(initialPrefs.current.world, 420, LOGICAL_HEIGHT),
@@ -337,6 +352,7 @@ export default function App() {
     eng.stars = 0;
     eng.snacks = 0;
     eng.shieldsUsed = 0;
+    eng.bananasDodged = 0;
     eng.lastGapY = PLAYABLE_HEIGHT * (0.35 + Math.random() * 0.3);
     eng.obstacles = [];
     eng.milestones = [
@@ -348,6 +364,8 @@ export default function App() {
       },
     ];
     eng.bonuses = [];
+    eng.banankos = [];
+    eng.bananas = [];
     eng.particles = [];
     eng.floatingTexts = [];
 
@@ -424,6 +442,8 @@ export default function App() {
     eng.obstacles = [];
     eng.milestones = [];
     eng.bonuses = [];
+    eng.banankos = [];
+    eng.bananas = [];
     eng.particles = [];
     eng.floatingTexts = [];
     eng.shieldTimer = 0;
@@ -604,6 +624,30 @@ export default function App() {
           collected: false,
         });
       }
+
+      // Spawn cheeky monkey Bananko on the ground in spacious open gaps starting at Level 2+
+      if (upcomingLevel >= 2 && prevObs) {
+        const gapSpace = spawnX - (prevObs.x + prevObs.width);
+        const banankoX = prevObs.x + prevObs.width + gapSpace * 0.62;
+        const hasNearbyBananko = eng.banankos.some(
+          (b) => Math.abs(b.x - banankoX) < 340
+        );
+        if (
+          gapSpace >= diff.obstacleSpacing * 0.92 &&
+          !hasNearbyBananko &&
+          Math.random() < 0.45
+        ) {
+          eng.banankos.push({
+            id: eng.nextBanankoId++,
+            x: banankoX,
+            y: PLAYABLE_HEIGHT,
+            state: 'waiting',
+            windTimer: 0,
+            throwAnim: 0,
+            bobPhase: Math.random() * Math.PI * 2,
+          });
+        }
+      }
     };
 
     const finishRunAsGameOver = () => {
@@ -631,6 +675,7 @@ export default function App() {
         stars: eng.stars,
         snacks: eng.snacks,
         shieldsUsed: eng.shieldsUsed,
+        bananasDodged: eng.bananasDodged,
         isNewRecord,
       });
 
@@ -1019,6 +1064,141 @@ export default function App() {
         }
         eng.bonuses = eng.bonuses.filter((b) => !b.collected && b.x > -60);
 
+        // Update Bananko monkeys waiting on the ground and trigger banana throws
+        for (const bananko of eng.banankos) {
+          bananko.x -= activeSpeed * dt;
+          const distToPlayer = bananko.x - eng.playerX;
+
+          if (
+            bananko.state === 'waiting' &&
+            distToPlayer <= 295 &&
+            distToPlayer > 120
+          ) {
+            bananko.state = 'winding';
+            bananko.windTimer = 0.24;
+            eng.floatingTexts.push({
+              x: bananko.x,
+              y: bananko.y - 72,
+              vy: -32,
+              text: 'Pazi!',
+              color: '#facc15',
+              life: 0,
+              maxLife: 0.55,
+              scale: 0.95,
+            });
+          } else if (bananko.state === 'winding') {
+            bananko.windTimer -= dt;
+            if (bananko.windTimer <= 0) {
+              bananko.state = 'thrown';
+              bananko.throwAnim = 0;
+              soundEngine.playMonkeyThrow();
+
+              const startX = bananko.x - 16;
+              const startY = PLAYABLE_HEIGHT - 30;
+              const bananaVx = -(
+                activeSpeed + (difficulty === 'otroci' ? 110 : 145)
+              );
+              const flightDist = Math.max(80, startX - eng.playerX);
+              const relSpeed = Math.max(120, -bananaVx);
+              const tFlight = flightDist / relSpeed;
+              const targetY = Math.max(
+                135,
+                Math.min(PLAYABLE_HEIGHT - 125, eng.playerY)
+              );
+              const gBanana = 420;
+              const vy0 =
+                (targetY - startY - 0.5 * gBanana * tFlight * tFlight) / tFlight;
+
+              eng.bananas.push({
+                id: eng.nextBananaId++,
+                x: startX,
+                y: startY,
+                vx: bananaVx,
+                vy: vy0,
+                rotation: 0,
+                vr: -11,
+                radius: 13,
+                dodged: false,
+                hit: false,
+              });
+            }
+          } else if (bananko.state === 'thrown') {
+            bananko.throwAnim = Math.min(1, bananko.throwAnim + dt * 4);
+          }
+        }
+        eng.banankos = eng.banankos.filter((b) => b.x > -90);
+
+        // Update spinning banana projectiles, dodge rewards & hit checks
+        for (const banana of eng.bananas) {
+          banana.x += banana.vx * dt;
+          banana.y += banana.vy * dt;
+          banana.vy += 420 * dt;
+          banana.rotation += banana.vr * dt;
+
+          if (!banana.hit && eng.invulnTimer <= 0 && !crashed) {
+            const dx = banana.x - eng.playerX;
+            const dy = banana.y - eng.playerY;
+            const hitDist = r + banana.radius * diff.hitboxScale;
+            if (dx * dx + dy * dy <= hitDist * hitDist) {
+              banana.hit = true;
+              if (eng.shieldTimer > 0) {
+                absorbHitWithShield(false);
+              } else {
+                crashed = true;
+                eng.floatingTexts.push({
+                  x: eng.playerX,
+                  y: Math.max(95, eng.playerY - 34),
+                  vy: -48,
+                  text: 'Ups! Banana!',
+                  color: '#facc15',
+                  life: 0,
+                  maxLife: 0.9,
+                  scale: 1.05,
+                });
+                for (let i = 0; i < 10; i++) {
+                  const ang = (i / 10) * Math.PI * 2;
+                  const spd = 75 + Math.random() * 90;
+                  eng.particles.push({
+                    x: banana.x,
+                    y: banana.y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 35,
+                    size: 4.5 + Math.random() * 2.5,
+                    alpha: 1,
+                    life: 0,
+                    maxLife: 0.55 + Math.random() * 0.25,
+                    color: i % 2 === 0 ? '#facc15' : '#fef08a',
+                    rotation: ang,
+                    vr: 6,
+                    kind: 'sparkle',
+                  });
+                }
+              }
+            }
+          }
+
+          if (!banana.dodged && !banana.hit && banana.x < eng.playerX - 28) {
+            banana.dodged = true;
+            eng.score += 2;
+            eng.bananasDodged += 1;
+            setScore(eng.score);
+            soundEngine.playPoint();
+            eng.floatingTexts.push({
+              x: eng.playerX + 10,
+              y: Math.max(90, eng.playerY - 34),
+              vy: -52,
+              text: '+2 Izognil!',
+              color: '#fde047',
+              life: 0,
+              maxLife: 0.85,
+              scale: 1.02,
+            });
+          }
+        }
+        eng.bananas = eng.bananas.filter(
+          (b) => !b.hit && b.x > -100 && b.y < LOGICAL_HEIGHT + 40
+        );
+
         if (!crashed && eng.playerY + r >= PLAYABLE_HEIGHT) {
           if (eng.shieldTimer > 0) {
             absorbHitWithShield(true);
@@ -1111,6 +1291,23 @@ export default function App() {
           }
 
           drawGround(ctx, world, eng.logicalWidth, LOGICAL_HEIGHT, eng.scrollX);
+
+          if (eng.phase !== 'MENU') {
+            for (const bananko of eng.banankos) {
+              drawBananko(ctx, {
+                x: bananko.x,
+                y: bananko.y,
+                world,
+                time: eng.time + bananko.bobPhase,
+                state: bananko.state,
+                throwAnim: bananko.throwAnim,
+              });
+            }
+
+            for (const banana of eng.bananas) {
+              drawBananaProjectile(ctx, banana, eng.time);
+            }
+          }
 
           drawParticles(ctx, eng.particles);
 

@@ -1,8 +1,10 @@
 import {
+  BananaProjectile,
   BonusItem,
   CharacterId,
   FloatingText,
   Particle,
+  WorldId,
 } from '../types/game';
 
 export interface DrawCharacterOptions {
@@ -654,3 +656,315 @@ export function drawFloatingTexts(
     ctx.restore();
   }
 }
+
+export interface DrawBanankoOptions {
+  x: number;
+  y: number;
+  world: WorldId;
+  time: number;
+  scale?: number;
+  state?: 'waiting' | 'winding' | 'thrown';
+  throwAnim?: number;
+  facingLeft?: boolean;
+}
+
+export function drawBananko(
+  ctx: CanvasRenderingContext2D,
+  opts: DrawBanankoOptions
+): void {
+  const {
+    x,
+    y,
+    world,
+    time,
+    scale = 1,
+    state = 'waiting',
+    throwAnim = 0,
+    facingLeft = true,
+  } = opts;
+
+  const isWinter = world === 'antarktika';
+  const bounce = Math.sin(time * 5.2) * 2.2;
+  const lean = state === 'winding' ? 0.16 : state === 'thrown' ? -0.18 : 0;
+
+  ctx.save();
+  ctx.translate(x, y + bounce);
+  ctx.scale((facingLeft ? 1 : -1) * scale, scale);
+  ctx.rotate(lean);
+
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Curled monkey tail sticking out behind (right side when facing left)
+  const tailWag = Math.sin(time * 5.5) * 4;
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 6.5;
+  ctx.beginPath();
+  ctx.moveTo(14, -12);
+  ctx.bezierCurveTo(32, -16 + tailWag, 36, -38 + tailWag, 24, -40 + tailWag);
+  ctx.stroke();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(14, -12);
+  ctx.bezierCurveTo(32, -16 + tailWag, 36, -38 + tailWag, 24, -40 + tailWag);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.6;
+
+  // Sitting/standing feet on the ground
+  ctx.fillStyle = isWinter ? '#1e293b' : '#fcd34d';
+  ctx.beginPath();
+  ctx.ellipse(-9, -3, 8, 4.5, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(7, -3, 8, 4.5, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Body (winter jacket on Antarktika, warm brown fur elsewhere)
+  if (isWinter) {
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.ellipse(0, -18, 16, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluffy white jacket trim & zipper
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-13, -7, 26, 5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-2, -28);
+    ctx.lineTo(-2, -7);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.ellipse(0, -18, 15, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tan belly patch
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.ellipse(-3, -17, 9, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Round monkey ears
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.arc(14, -39, 6.5, 0, Math.PI * 2);
+  ctx.arc(-13, -39, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.arc(14, -39, 3.6, 0, Math.PI * 2);
+  ctx.arc(-13, -39, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.arc(0, -39, 15.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tan face mask & muzzle
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.ellipse(-4, -41, 6, 5.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(4, -41, 6, 5.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(-2, -33, 11.5, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive eyes
+  const isBlinking = Math.sin(time * 2.1 + 1.2) > 0.965;
+  for (const ex of [-5.5, 3]) {
+    if (isBlinking) {
+      ctx.beginPath();
+      ctx.moveTo(ex - 2.5, -42);
+      ctx.lineTo(ex + 2.5, -42);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex, -42, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(ex - 1, -42, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 1.6, -43.2, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Cute nostrils & cheeky grin
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath();
+  ctx.arc(-4.5, -35.5, 1.3, 0, Math.PI * 2);
+  ctx.arc(-0.5, -35.5, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(-2.5, -33.5, 6.2, 0.15, Math.PI - 0.15);
+  ctx.stroke();
+
+  // Cozy winter scarf & beanie on Antarktika!
+  if (isWinter) {
+    // Striped scarf around neck
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-13, -29, 26, 7.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Scarf fluttering tail
+    const scarfWave = Math.sin(time * 6) * 3;
+    ctx.beginPath();
+    ctx.roundRect(6, -26, 7, 13 + scarfWave * 0.3, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(-5, -28.5, 5, 6.5);
+    ctx.fillRect(6, -21, 6, 3.5);
+
+    // Warm knitted winter beanie with white pom-pom
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(0, -47, 15, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // White fluffy brim
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(-16, -50, 32, 7.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pom-pom on top
+    ctx.beginPath();
+    ctx.arc(0, -64, 5.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Throwing arm & held banana (before throwing)
+  let armAngle = -0.3 + Math.sin(time * 4) * 0.12;
+  if (state === 'winding') {
+    armAngle = 1.05; // Wound back ready to throw!
+  } else if (state === 'thrown') {
+    armAngle = -1.25 + throwAnim * 0.4;
+  }
+
+  ctx.save();
+  ctx.translate(-9, -22);
+  ctx.rotate(armAngle);
+
+  ctx.fillStyle = isWinter ? '#0284c7' : '#92400e';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-12, -3.5, 14, 7, 3.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Mitten or monkey paw
+  ctx.fillStyle = isWinter ? '#ef4444' : '#fde68a';
+  ctx.beginPath();
+  ctx.arc(-13, 0, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Banana in hand while waiting or winding up!
+  if (state !== 'thrown') {
+    ctx.save();
+    ctx.translate(-16, -5);
+    ctx.rotate(-0.45);
+    drawBananaShape(ctx, 0.78);
+    ctx.restore();
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawBananaShape(ctx: CanvasRenderingContext2D, scale = 1): void {
+  ctx.save();
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.moveTo(-12, -10);
+  ctx.quadraticCurveTo(10, -4, 14, 12);
+  ctx.quadraticCurveTo(-2, 7, -12, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Highlight stripe
+  ctx.strokeStyle = '#fef9c3';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-7, -5);
+  ctx.quadraticCurveTo(5, -1, 9, 8);
+  ctx.stroke();
+
+  // Brown stem & tip
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath();
+  ctx.arc(-12, -10, 2.3, 0, Math.PI * 2);
+  ctx.arc(14, 12, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawBananaProjectile(
+  ctx: CanvasRenderingContext2D,
+  banana: BananaProjectile,
+  time: number
+): void {
+  if (banana.hit) return;
+  ctx.save();
+  ctx.translate(banana.x, banana.y);
+
+  // Subtle warning glow halo so spinning banana pops clearly against any sky
+  const glowR = 20 + Math.sin(time * 12) * 2;
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, glowR);
+  glow.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+  glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(banana.rotation);
+  drawBananaShape(ctx, 1.12);
+
+  ctx.restore();
+}
+

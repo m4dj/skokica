@@ -473,6 +473,45 @@ class SoundEngine {
     }
   }
 
+  public playMonkeyThrow(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Playful monkey "u-u-a!" + throw whoosh
+    const calls = [
+      { t: 0, f1: 420, f2: 680, dur: 0.065 },
+      { t: 0.075, f1: 520, f2: 880, dur: 0.085 },
+    ];
+    for (const c of calls) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(c.f1, now + c.t);
+      osc.frequency.exponentialRampToValueAtTime(c.f2, now + c.t + c.dur);
+      gain.gain.setValueAtTime(0.001, now + c.t);
+      gain.gain.linearRampToValueAtTime(0.14, now + c.t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + c.t + c.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + c.t);
+      osc.stop(now + c.t + c.dur + 0.01);
+    }
+
+    // Soft spinning whoosh
+    const whoosh = ctx.createOscillator();
+    const wGain = ctx.createGain();
+    whoosh.type = 'sine';
+    whoosh.frequency.setValueAtTime(280, now + 0.08);
+    whoosh.frequency.exponentialRampToValueAtTime(620, now + 0.22);
+    wGain.gain.setValueAtTime(0.08, now + 0.08);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    whoosh.connect(wGain);
+    wGain.connect(ctx.destination);
+    whoosh.start(now + 0.08);
+    whoosh.stop(now + 0.24);
+  }
+
   public playNewRecord(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
