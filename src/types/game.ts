@@ -4,10 +4,10 @@ export type DifficultyId = 'otroci' | 'klasika';
 export type GamePhase = 'MENU' | 'READY' | 'PLAYING' | 'PAUSED' | 'DYING' | 'GAME_OVER';
 export type BonusType = 'star' | 'snack' | 'shield';
 
-export const APP_VERSION = 'v1.3.0';
-export const APP_VERSION_NAME = 'Različica 1.3 · Opica Bananko';
+export const APP_VERSION = 'v1.4.0';
+export const APP_VERSION_NAME = 'Različica 1.4 · Samodejne posodobitve in Bananko';
 export const APP_CHANGELOG =
-  'Dodana opica Bananko z letečimi bananami in zimsko opravo na Antarktiki';
+  'Samodejno posodabljanje aplikacije, redkejši ščit in zanesljivi Bananko od 2. nivoja';
 
 export const OBSTACLES_PER_LEVEL = 7;
 export const SHIELD_DURATION = 5.0;

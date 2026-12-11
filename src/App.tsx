@@ -147,6 +147,9 @@ interface GameEngineState {
   nextMilestoneId: number;
   nextBanankoId: number;
   nextBananaId: number;
+  lastShieldSpawnObstacle: number;
+  shieldCooldownUntil: number;
+  lastBanankoObstacle: number;
   lastGapY: number;
   obstacles: Obstacle[];
   milestones: LevelMilestone[];
@@ -224,6 +227,9 @@ export default function App() {
     nextMilestoneId: 1,
     nextBanankoId: 1,
     nextBananaId: 1,
+    lastShieldSpawnObstacle: -10,
+    shieldCooldownUntil: 0,
+    lastBanankoObstacle: 0,
     lastGapY: PLAYABLE_HEIGHT * 0.46,
     obstacles: [],
     milestones: [],
@@ -251,6 +257,15 @@ export default function App() {
   useEffect(() => {
     highScoresRef.current = highScores;
   }, [highScores]);
+
+  useEffect(() => {
+    const inFlight = phase === 'PLAYING' || phase === 'DYING';
+    window.__veseliPoletInFlight = inFlight;
+    if (!inFlight && window.__veseliPoletPendingUpdate) {
+      window.__veseliPoletPendingUpdate = false;
+      window.location.reload();
+    }
+  }, [phase]);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -353,6 +368,9 @@ export default function App() {
     eng.snacks = 0;
     eng.shieldsUsed = 0;
     eng.bananasDodged = 0;
+    eng.lastShieldSpawnObstacle = -10;
+    eng.shieldCooldownUntil = 0;
+    eng.lastBanankoObstacle = 0;
     eng.lastGapY = PLAYABLE_HEIGHT * (0.35 + Math.random() * 0.3);
     eng.obstacles = [];
     eng.milestones = [
@@ -568,7 +586,11 @@ export default function App() {
       }
 
       const prevObs = eng.obstacles[eng.obstacles.length - 1];
-      const spacingFactor = 0.8 + Math.random() * 0.52; // Random spacing between 80% and 132%
+      const needsBanankoRoom =
+        upcomingLevel >= 2 && eng.obstaclesSpawnedCount - eng.lastBanankoObstacle >= 2;
+      const spacingFactor = needsBanankoRoom
+        ? 1.08 + Math.random() * 0.28
+        : 0.8 + Math.random() * 0.52;
       const nextSpacing = Math.round(diff.obstacleSpacing * spacingFactor);
       eng.nextSpacing = nextSpacing;
 
@@ -605,12 +627,23 @@ export default function App() {
         const offsetY = (Math.random() - 0.5) * 110;
         const bonusY = Math.max(68, Math.min(PLAYABLE_HEIGHT - 68, avgGapY + offsetY));
 
+        const hasPendingShield = eng.bonuses.some(
+          (b) => !b.collected && b.type === 'shield'
+        );
+        const canSpawnShield =
+          eng.shieldTimer <= 0 &&
+          !hasPendingShield &&
+          eng.obstaclesSpawnedCount - eng.lastShieldSpawnObstacle >= 7 &&
+          eng.time >= eng.shieldCooldownUntil;
+
         const roll = Math.random();
         let type: BonusType;
-        if (eng.shieldTimer <= 0) {
-          type = roll < 0.42 ? 'star' : roll < 0.74 ? 'snack' : 'shield';
+        if (canSpawnShield && roll >= 0.82) {
+          type = 'shield';
+          eng.lastShieldSpawnObstacle = eng.obstaclesSpawnedCount;
+          eng.shieldCooldownUntil = eng.time + 12;
         } else {
-          type = roll < 0.58 ? 'star' : 'snack';
+          type = Math.random() < 0.56 ? 'star' : 'snack';
         }
 
         eng.bonuses.push({
@@ -628,15 +661,18 @@ export default function App() {
       // Spawn cheeky monkey Bananko on the ground in spacious open gaps starting at Level 2+
       if (upcomingLevel >= 2 && prevObs) {
         const gapSpace = spawnX - (prevObs.x + prevObs.width);
-        const banankoX = prevObs.x + prevObs.width + gapSpace * 0.62;
+        const banankoX = prevObs.x + prevObs.width + gapSpace * 0.58;
         const hasNearbyBananko = eng.banankos.some(
-          (b) => Math.abs(b.x - banankoX) < 340
+          (b) => Math.abs(b.x - banankoX) < 300
         );
-        if (
-          gapSpace >= diff.obstacleSpacing * 0.92 &&
-          !hasNearbyBananko &&
-          Math.random() < 0.45
-        ) {
+        const obstaclesSinceBananko =
+          eng.obstaclesSpawnedCount - eng.lastBanankoObstacle;
+        const mustSpawnBananko = obstaclesSinceBananko >= 4 && gapSpace >= 145;
+        const randomSpawnBananko =
+          obstaclesSinceBananko >= 2 && gapSpace >= 160 && Math.random() < 0.58;
+
+        if (!hasNearbyBananko && (mustSpawnBananko || randomSpawnBananko)) {
+          eng.lastBanankoObstacle = eng.obstaclesSpawnedCount;
           eng.banankos.push({
             id: eng.nextBanankoId++,
             x: banankoX,
@@ -746,6 +782,7 @@ export default function App() {
       const eng = engineRef.current;
       const diff = DIFFICULTIES[prefsRef.current.difficulty];
       eng.shieldTimer = 0;
+      eng.shieldCooldownUntil = eng.time + 10;
       eng.shieldsUsed += 1;
       eng.invulnTimer = 1.15;
       eng.shakeTimer = prefersReducedMotionRef.current ? 0 : 0.14;
@@ -839,6 +876,7 @@ export default function App() {
             setShieldSecondsUi(nextSec);
           }
           if (eng.shieldTimer === 0) {
+            eng.shieldCooldownUntil = eng.time + 10;
             eng.floatingTexts.push({
               x: eng.playerX,
               y: eng.playerY - 28,
@@ -1027,6 +1065,7 @@ export default function App() {
                 });
               } else {
                 eng.shieldTimer = SHIELD_DURATION;
+                eng.shieldCooldownUntil = eng.time + SHIELD_DURATION + 10;
                 setShieldSecondsUi(Math.ceil(SHIELD_DURATION));
                 eng.floatingTexts.push({
                   x: b.x,
@@ -1071,11 +1110,11 @@ export default function App() {
 
           if (
             bananko.state === 'waiting' &&
-            distToPlayer <= 295 &&
-            distToPlayer > 120
+            distToPlayer <= 315 &&
+            distToPlayer > 115
           ) {
             bananko.state = 'winding';
-            bananko.windTimer = 0.24;
+            bananko.windTimer = 0.21;
             eng.floatingTexts.push({
               x: bananko.x,
               y: bananko.y - 72,
