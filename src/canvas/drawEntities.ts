@@ -13,6 +13,8 @@ export interface DrawCharacterOptions {
   time: number;
   scale?: number;
   hasShield?: boolean;
+  shieldRemaining?: number;
+  shieldMax?: number;
   invulnTimer?: number;
   tongueTimer?: number;
   isDead?: boolean;
@@ -31,6 +33,8 @@ export function drawCharacter(
     time,
     scale = 1,
     hasShield = false,
+    shieldRemaining = 0,
+    shieldMax = 5,
     invulnTimer = 0,
     tongueTimer = 0,
     isDead = false,
@@ -65,10 +69,17 @@ export function drawCharacter(
     drawDizzyHalo(ctx, time);
   }
 
-  // Protective glowing shield bubble around character
+  // Protective glowing shield bubble around character with 5s countdown arc
   if (hasShield && !isDead) {
-    const pulse = 1 + Math.sin(time * 5) * 0.04;
+    const isExpiring = shieldRemaining > 0 && shieldRemaining <= 1.5;
+    const blinkHide = isExpiring && Math.sin(time * 24) < 0;
+    const pulse = 1 + Math.sin(time * (isExpiring ? 12 : 5)) * 0.04;
     const shieldR = 30 * pulse;
+
+    ctx.save();
+    if (blinkHide) {
+      ctx.globalAlpha = 0.45;
+    }
 
     const grad = ctx.createRadialGradient(0, 0, shieldR * 0.45, 0, 0, shieldR);
     grad.addColorStop(0, 'rgba(56, 189, 248, 0.05)');
@@ -80,19 +91,28 @@ export function drawCharacter(
     ctx.arc(0, 0, shieldR, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#e0f2fe';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, shieldR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Rotating glossy arc highlight
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.lineWidth = 3;
+    // Circular 5s countdown progress arc
+    const ratio = Math.max(0, Math.min(1, shieldRemaining / Math.max(0.1, shieldMax)));
+    ctx.strokeStyle = isExpiring ? '#facc15' : '#ffffff';
+    ctx.lineWidth = 3.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, shieldR - 4, time * 2.2, time * 2.2 + Math.PI * 0.45);
+    ctx.arc(
+      0,
+      0,
+      shieldR + 2,
+      -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * ratio
+    );
     ctx.stroke();
+
+    ctx.restore();
   }
 
   ctx.restore();
@@ -565,6 +585,9 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
       ctx.lineTo(-p.size * 0.8, 0);
       ctx.closePath();
       ctx.fill();
+    } else if (p.kind === 'confetti') {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
     } else {
       // Soft wind puff
       ctx.fillStyle = p.color;
@@ -575,6 +598,37 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
 
     ctx.restore();
   }
+}
+
+function drawDizzyHalo(ctx: CanvasRenderingContext2D, time: number): void {
+  ctx.save();
+  ctx.translate(0, -32);
+
+  // Subtle dizzy spiral ring
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 22, 7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 3 orbiting golden cartoon stars
+  for (let i = 0; i < 3; i++) {
+    const angle = time * 6.5 + (i * Math.PI * 2) / 3;
+    const sx = Math.cos(angle) * 22;
+    const sy = Math.sin(angle) * 7.5;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(time * 5 + i);
+    drawStarShape(ctx, 0, 0, 5, 6.5, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
 }
 
 export function drawFloatingTexts(

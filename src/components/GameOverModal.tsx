@@ -1,3 +1,4 @@
+import React from 'react';
 import { Home, RotateCcw, Trophy } from 'lucide-react';
 import {
   APP_VERSION_NAME,
@@ -28,8 +29,16 @@ export function GameOverModal({
   const charConfig = CHARACTERS.find((c) => c.id === character);
   const diffConfig = DIFFICULTIES[difficulty];
 
+  const stopProp = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm">
+    <div
+      onPointerDown={stopProp}
+      style={{ touchAction: 'manipulation' }}
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm"
+    >
       <div className="w-full max-w-sm bg-white rounded-3xl border-2 border-slate-900 shadow-[0_8px_0_#0f172a] p-6 flex flex-col items-center text-center gap-4">
         <div>
           {stats.isNewRecord ? (
@@ -76,10 +85,10 @@ export function GameOverModal({
           <button
             type="button"
             onClick={onPlayAgain}
-            className="w-full min-h-[50px] rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 active:translate-y-0.5 text-slate-950 font-display font-bold text-lg border-2 border-slate-900 shadow-[0_4px_0_#0f172a] active:shadow-[0_1px_0_#0f172a] flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+            className="w-full min-h-[52px] rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 active:translate-y-0.5 text-slate-950 font-display font-bold text-lg border-2 border-slate-900 shadow-[0_4px_0_#0f172a] active:shadow-[0_1px_0_#0f172a] flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-5 h-5" />
-            <span>Igraj znova</span>
+            <span>Začni znova</span>
           </button>
 
           <button

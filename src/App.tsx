@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Flag, Home, Pause, Play, Shield, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { Flag, Home, Pause, Play, RotateCcw, Shield, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import {
   drawBonusItem,
@@ -35,6 +35,7 @@ import {
   PLAYER_BASE_RADIUS,
   Particle,
   RunStats,
+  SHIELD_DURATION,
   WorldId,
   getLevelGapHeight,
   getLevelSpeed,
@@ -124,7 +125,7 @@ interface GameEngineState {
   playerRotation: number;
   wingPhase: number;
   tongueTimer: number;
-  hasShield: boolean;
+  shieldTimer: number;
   invulnTimer: number;
   shakeTimer: number;
   flashAlpha: number;
@@ -132,6 +133,7 @@ interface GameEngineState {
   score: number;
   level: number;
   obstaclesSpawnedCount: number;
+  nextSpacing: number;
   stars: number;
   snacks: number;
   shieldsUsed: number;
@@ -160,7 +162,7 @@ export default function App() {
   const [phase, setPhase] = useState<GamePhase>('MENU');
   const [score, setScore] = useState<number>(0);
   const [level, setLevel] = useState<number>(1);
-  const [hasShieldUi, setHasShieldUi] = useState<boolean>(false);
+  const [shieldSecondsUi, setShieldSecondsUi] = useState<number>(0);
   const [highScores, setHighScores] = useState<HighScores>(() => loadHighScores());
   const [isMuted, setIsMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [runStats, setRunStats] = useState<RunStats>({
@@ -194,7 +196,7 @@ export default function App() {
     playerRotation: 0,
     wingPhase: 0,
     tongueTimer: 0,
-    hasShield: false,
+    shieldTimer: 0,
     invulnTimer: 0,
     shakeTimer: 0,
     flashAlpha: 0,
@@ -202,6 +204,7 @@ export default function App() {
     score: 0,
     level: 1,
     obstaclesSpawnedCount: 0,
+    nextSpacing: 285,
     stars: 0,
     snacks: 0,
     shieldsUsed: 0,
@@ -314,6 +317,7 @@ export default function App() {
 
   const resetRunToReady = useCallback(() => {
     const eng = engineRef.current;
+    const diff = DIFFICULTIES[prefsRef.current.difficulty];
     eng.phase = 'READY';
     eng.playerX = Math.min(Math.max(92, eng.logicalWidth * 0.27), 185);
     eng.playerY = PLAYABLE_HEIGHT * 0.44;
@@ -321,7 +325,7 @@ export default function App() {
     eng.playerRotation = 0;
     eng.wingPhase = 0;
     eng.tongueTimer = 0;
-    eng.hasShield = false;
+    eng.shieldTimer = 0;
     eng.invulnTimer = 0;
     eng.shakeTimer = 0;
     eng.flashAlpha = 0;
@@ -329,12 +333,12 @@ export default function App() {
     eng.score = 0;
     eng.level = 1;
     eng.obstaclesSpawnedCount = 0;
+    eng.nextSpacing = diff.obstacleSpacing;
     eng.stars = 0;
     eng.snacks = 0;
     eng.shieldsUsed = 0;
-    eng.lastGapY = PLAYABLE_HEIGHT * 0.46;
+    eng.lastGapY = PLAYABLE_HEIGHT * (0.35 + Math.random() * 0.3);
     eng.obstacles = [];
-    // Spawn opening Level 1 milestone line right ahead of the player!
     eng.milestones = [
       {
         id: eng.nextMilestoneId++,
@@ -349,7 +353,7 @@ export default function App() {
 
     setScore(0);
     setLevel(1);
-    setHasShieldUi(false);
+    setShieldSecondsUi(0);
     setPhase('READY');
   }, []);
 
@@ -422,8 +426,8 @@ export default function App() {
     eng.bonuses = [];
     eng.particles = [];
     eng.floatingTexts = [];
-    eng.hasShield = false;
-    setHasShieldUi(false);
+    eng.shieldTimer = 0;
+    setShieldSecondsUi(0);
     setPhase('MENU');
     soundEngine.playUiClick();
   }, []);
@@ -498,51 +502,93 @@ export default function App() {
       eng.obstaclesSpawnedCount += 1;
       const upcomingLevel =
         Math.floor(eng.obstaclesSpawnedCount / OBSTACLES_PER_LEVEL) + 1;
-      const gapHeight = getLevelGapHeight(diff, upcomingLevel);
 
-      const minGapY = 84 + gapHeight / 2;
-      const maxGapY = PLAYABLE_HEIGHT - 84 - gapHeight / 2;
-      const deltaRange = 175;
-      const targetMin = Math.max(minGapY, eng.lastGapY - deltaRange);
-      const targetMax = Math.min(maxGapY, eng.lastGapY + deltaRange);
-      const gapY = targetMin + Math.random() * Math.max(10, targetMax - targetMin);
-      eng.lastGapY = gapY;
+      // Randomize gap size, width, spacing, vertical position, visual variant & oscillation!
+      const baseGap = getLevelGapHeight(diff, upcomingLevel);
+      const gapJitter = (Math.random() - 0.5) * 26;
+      const gapHeight = Math.max(diff.minGapHeight, Math.min(baseGap + 18, baseGap + gapJitter));
+
+      const width = Math.round(diff.obstacleWidth - 12 + Math.random() * 28);
+
+      const margin = 64;
+      const minGapY = margin + gapHeight / 2;
+      const maxGapY = PLAYABLE_HEIGHT - margin - gapHeight / 2;
+      const midY = PLAYABLE_HEIGHT * 0.5;
+
+      // Avoid repeating the same height: 40% chance to swing toward opposite vertical half
+      let baseGapY: number;
+      if (Math.random() < 0.42) {
+        const goHigh = eng.lastGapY > midY;
+        const zoneMin = goHigh ? minGapY : midY + 18;
+        const zoneMax = goHigh ? midY - 18 : maxGapY;
+        baseGapY = zoneMin + Math.random() * Math.max(12, zoneMax - zoneMin);
+      } else {
+        const deltaRange = 235;
+        const targetMin = Math.max(minGapY, eng.lastGapY - deltaRange);
+        const targetMax = Math.min(maxGapY, eng.lastGapY + deltaRange);
+        baseGapY = targetMin + Math.random() * Math.max(12, targetMax - targetMin);
+      }
+      baseGapY = Math.max(minGapY, Math.min(maxGapY, baseGapY));
+      eng.lastGapY = baseGapY;
+
+      // Moving obstacles appear gradually starting at Level 2 (higher chance as level rises)
+      let oscAmp = 0;
+      let oscSpeed = 0;
+      const movingChance =
+        upcomingLevel >= 2 ? Math.min(0.55, 0.22 + (upcomingLevel - 2) * 0.12) : 0;
+      if (Math.random() < movingChance) {
+        const maxSafeAmp = Math.min(
+          44,
+          Math.max(0, Math.min(baseGapY - minGapY, maxGapY - baseGapY))
+        );
+        if (maxSafeAmp >= 16) {
+          oscAmp = 16 + Math.random() * (maxSafeAmp - 16);
+          oscSpeed = 1.6 + Math.random() * 1.1;
+        }
+      }
 
       const prevObs = eng.obstacles[eng.obstacles.length - 1];
+      const spacingFactor = 0.8 + Math.random() * 0.52; // Random spacing between 80% and 132%
+      const nextSpacing = Math.round(diff.obstacleSpacing * spacingFactor);
+      eng.nextSpacing = nextSpacing;
 
       const newObs: Obstacle = {
         id: eng.nextObstacleId++,
         x: spawnX,
-        width: diff.obstacleWidth,
-        gapY,
+        width,
+        gapY: baseGapY,
+        baseGapY,
         gapHeight,
+        oscAmp,
+        oscSpeed,
+        oscPhase: Math.random() * Math.PI * 2,
+        variant: Math.floor(Math.random() * 3),
         passed: false,
         seed: Math.floor(Math.random() * 100),
       };
       eng.obstacles.push(newObs);
 
-      // Spawn a visible Level finish line ("ciljna črta") every OBSTACLES_PER_LEVEL obstacles!
       if (eng.obstaclesSpawnedCount % OBSTACLES_PER_LEVEL === 0) {
         const nextLevelNum =
           Math.floor(eng.obstaclesSpawnedCount / OBSTACLES_PER_LEVEL) + 1;
         eng.milestones.push({
           id: eng.nextMilestoneId++,
           level: nextLevelNum,
-          x: spawnX + diff.obstacleSpacing * 0.5,
+          x: spawnX + nextSpacing * 0.5,
           crossed: false,
         });
       }
 
-      if (prevObs && Math.random() < 0.58) {
+      if (prevObs && Math.random() < 0.62) {
         const midX = (prevObs.x + prevObs.width + spawnX) * 0.5;
-        const avgGapY = (prevObs.gapY + gapY) * 0.5;
-        const offsetY = (Math.random() - 0.5) * 90;
+        const avgGapY = (prevObs.baseGapY + baseGapY) * 0.5;
+        const offsetY = (Math.random() - 0.5) * 110;
         const bonusY = Math.max(68, Math.min(PLAYABLE_HEIGHT - 68, avgGapY + offsetY));
 
         const roll = Math.random();
         let type: BonusType;
-        if (!eng.hasShield) {
-          type = roll < 0.45 ? 'star' : roll < 0.78 ? 'snack' : 'shield';
+        if (eng.shieldTimer <= 0) {
+          type = roll < 0.42 ? 'star' : roll < 0.74 ? 'snack' : 'shield';
         } else {
           type = roll < 0.58 ? 'star' : 'snack';
         }
@@ -562,6 +608,8 @@ export default function App() {
 
     const finishRunAsGameOver = () => {
       const eng = engineRef.current;
+      if (eng.phase === 'GAME_OVER') return;
+
       const diffId = prefsRef.current.difficulty;
       const currentBest = highScoresRef.current[diffId];
       const isNewRecord = eng.score > currentBest;
@@ -597,12 +645,11 @@ export default function App() {
       soundEngine.playCrash(char);
       eng.shakeTimer = prefersReducedMotionRef.current ? 0 : 0.26;
       eng.flashAlpha = 0.54;
-      eng.playerVy = -210;
+      eng.playerVy = -205;
       eng.dyingTimer = 0;
       eng.phase = 'DYING';
       setPhase('DYING');
 
-      // Burst feathers or water droplets on impact!
       if (char === 'birdy' || char === 'koko') {
         const colors =
           char === 'birdy'
@@ -653,11 +700,11 @@ export default function App() {
     const absorbHitWithShield = (fromGround: boolean) => {
       const eng = engineRef.current;
       const diff = DIFFICULTIES[prefsRef.current.difficulty];
-      eng.hasShield = false;
+      eng.shieldTimer = 0;
       eng.shieldsUsed += 1;
-      eng.invulnTimer = 1.25;
+      eng.invulnTimer = 1.15;
       eng.shakeTimer = prefersReducedMotionRef.current ? 0 : 0.14;
-      setHasShieldUi(false);
+      setShieldSecondsUi(0);
 
       soundEngine.playShieldBlock();
 
@@ -690,7 +737,7 @@ export default function App() {
         x: eng.playerX,
         y: eng.playerY - 30,
         vy: -55,
-        text: 'Ščit!',
+        text: 'Ščit odbil!',
         color: '#38bdf8',
         life: 0,
         maxLife: 0.85,
@@ -699,7 +746,8 @@ export default function App() {
     };
 
     const tick = (now: number) => {
-      const dt = Math.min((now - lastNow) / 1000, 0.032);
+      const rawDt = (now - lastNow) / 1000;
+      const dt = Math.max(0, Math.min(rawDt, 0.032));
       lastNow = now;
 
       const eng = engineRef.current;
@@ -736,6 +784,28 @@ export default function App() {
         if (eng.invulnTimer > 0) eng.invulnTimer = Math.max(0, eng.invulnTimer - dt);
         if (eng.shakeTimer > 0) eng.shakeTimer = Math.max(0, eng.shakeTimer - dt);
         if (eng.flashAlpha > 0) eng.flashAlpha = Math.max(0, eng.flashAlpha - dt * 2.2);
+
+        // 5-second Shield countdown timer
+        if (eng.shieldTimer > 0) {
+          const prevSec = Math.ceil(eng.shieldTimer);
+          eng.shieldTimer = Math.max(0, eng.shieldTimer - dt);
+          const nextSec = Math.ceil(eng.shieldTimer);
+          if (nextSec !== prevSec) {
+            setShieldSecondsUi(nextSec);
+          }
+          if (eng.shieldTimer === 0) {
+            eng.floatingTexts.push({
+              x: eng.playerX,
+              y: eng.playerY - 28,
+              vy: -45,
+              text: 'Ščit potekel',
+              color: '#bae6fd',
+              life: 0,
+              maxLife: 0.75,
+              scale: 0.9,
+            });
+          }
+        }
 
         eng.playerVy = Math.min(diff.maxFallSpeed, eng.playerVy + diff.gravity * dt);
         eng.playerY += eng.playerVy * dt;
@@ -774,11 +844,10 @@ export default function App() {
         } else {
           const lastObs = eng.obstacles[eng.obstacles.length - 1];
           if (lastObs.x <= eng.logicalWidth + 40) {
-            spawnObstacleAndMaybeBonus(lastObs.x + diff.obstacleSpacing);
+            spawnObstacleAndMaybeBonus(lastObs.x + eng.nextSpacing);
           }
         }
 
-        // Move and check Level Finish Lines ("ciljna črta")
         for (const m of eng.milestones) {
           m.x -= activeSpeed * dt;
           if (!m.crossed && m.x <= eng.playerX) {
@@ -798,7 +867,6 @@ export default function App() {
               scale: 1.25,
             });
 
-            // Celebratory confetti burst!
             const confettiColors = ['#facc15', '#4ade80', '#38bdf8', '#fb7185', '#ffffff'];
             for (let i = 0; i < 16; i++) {
               const ang = -Math.PI * 0.8 + Math.random() * Math.PI * 1.6;
@@ -825,6 +893,9 @@ export default function App() {
         let crashed = false;
         for (const obs of eng.obstacles) {
           obs.x -= activeSpeed * dt;
+          if (obs.oscAmp > 0) {
+            obs.gapY = obs.baseGapY + Math.sin(eng.time * obs.oscSpeed + obs.oscPhase) * obs.oscAmp;
+          }
 
           if (!obs.passed && obs.x + obs.width < eng.playerX) {
             obs.passed = true;
@@ -858,7 +929,7 @@ export default function App() {
             );
 
             if (hitTop || hitBottom) {
-              if (eng.hasShield) {
+              if (eng.shieldTimer > 0) {
                 absorbHitWithShield(false);
               } else {
                 crashed = true;
@@ -910,13 +981,13 @@ export default function App() {
                   scale: 1.2,
                 });
               } else {
-                eng.hasShield = true;
-                setHasShieldUi(true);
+                eng.shieldTimer = SHIELD_DURATION;
+                setShieldSecondsUi(Math.ceil(SHIELD_DURATION));
                 eng.floatingTexts.push({
                   x: b.x,
                   y: b.y - 10,
                   vy: -60,
-                  text: 'Ščit!',
+                  text: 'Ščit 5s!',
                   color: '#38bdf8',
                   life: 0,
                   maxLife: 0.85,
@@ -949,7 +1020,7 @@ export default function App() {
         eng.bonuses = eng.bonuses.filter((b) => !b.collected && b.x > -60);
 
         if (!crashed && eng.playerY + r >= PLAYABLE_HEIGHT) {
-          if (eng.hasShield) {
+          if (eng.shieldTimer > 0) {
             absorbHitWithShield(true);
           } else {
             eng.playerY = PLAYABLE_HEIGHT - r;
@@ -965,17 +1036,17 @@ export default function App() {
         if (eng.shakeTimer > 0) eng.shakeTimer = Math.max(0, eng.shakeTimer - dt);
         if (eng.flashAlpha > 0) eng.flashAlpha = Math.max(0, eng.flashAlpha - dt * 2.2);
 
-        eng.playerVy = Math.min(720, eng.playerVy + 1500 * dt);
+        eng.playerVy = Math.min(760, eng.playerVy + 1650 * dt);
         eng.playerY += eng.playerVy * dt;
-        eng.playerRotation = Math.min(Math.PI * 0.55, eng.playerRotation + dt * 6);
+        eng.playerRotation = Math.min(Math.PI * 0.55, eng.playerRotation + dt * 7);
 
         const groundStop = PLAYABLE_HEIGHT - PLAYER_BASE_RADIUS * 0.85;
         if (eng.playerY >= groundStop) {
           eng.playerY = groundStop;
-          if (eng.dyingTimer > 0.65) {
+          if (eng.dyingTimer >= 0.42) {
             finishRunAsGameOver();
           }
-        } else if (eng.dyingTimer > 1.0) {
+        } else if (eng.dyingTimer >= 0.72) {
           finishRunAsGameOver();
         }
       }
@@ -1050,7 +1121,9 @@ export default function App() {
               rotation: eng.playerRotation,
               wingPhase: eng.wingPhase,
               time: eng.time,
-              hasShield: eng.hasShield,
+              hasShield: eng.shieldTimer > 0,
+              shieldRemaining: eng.shieldTimer,
+              shieldMax: SHIELD_DURATION,
               invulnTimer: eng.invulnTimer,
               tongueTimer: eng.tongueTimer,
               isDead: eng.phase === 'DYING' || eng.phase === 'GAME_OVER',
@@ -1096,7 +1169,7 @@ export default function App() {
       ref={containerRef}
       onPointerDown={handleStagePointerDown}
       className="fixed inset-0 w-full h-[100dvh] overflow-hidden select-none bg-slate-900"
-      style={{ touchAction: phase === 'MENU' ? 'manipulation' : 'none' }}
+      style={{ touchAction: phase === 'READY' || phase === 'PLAYING' ? 'none' : 'manipulation' }}
     >
       <canvas ref={canvasRef} className="w-full h-full block" />
 
@@ -1114,10 +1187,10 @@ export default function App() {
               <span>Level {level}</span>
             </div>
 
-            {hasShieldUi && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sky-500/85 text-white text-xs font-bold shadow-sm border border-white/40">
+            {shieldSecondsUi > 0 && (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-sky-500/90 text-white text-xs font-bold shadow-sm border border-white/50 tabular-nums">
                 <Shield className="w-3.5 h-3.5 fill-white/30 shrink-0" />
-                <span>Ščit aktiven</span>
+                <span>Ščit: {shieldSecondsUi}s</span>
               </div>
             )}
           </div>
@@ -1143,6 +1216,16 @@ export default function App() {
               ) : (
                 <Volume2 className="w-5 h-5 text-sky-600" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={resetRunToReady}
+              aria-label="Začni znova"
+              title="Začni znova"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/90 hover:bg-white active:scale-95 text-slate-900 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] transition-transform cursor-pointer"
+            >
+              <RotateCcw className="w-5 h-5 text-emerald-700" />
             </button>
 
             {(phase === 'PLAYING' || phase === 'PAUSED') && (
@@ -1181,7 +1264,8 @@ export default function App() {
       {phase === 'PAUSED' && (
         <div
           onPointerDown={stopHudPointer}
-          className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
+          style={{ touchAction: 'manipulation' }}
+          className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm"
         >
           <div className="w-full max-w-xs bg-white rounded-3xl border-2 border-slate-900 shadow-[0_8px_0_#0f172a] p-6 flex flex-col items-center gap-4 text-center">
             <h2 className="font-display text-3xl font-bold text-slate-900">Premor</h2>
@@ -1197,6 +1281,14 @@ export default function App() {
               >
                 <Play className="w-5 h-5 fill-slate-950" />
                 <span>Nadaljuj</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetRunToReady}
+                className="w-full min-h-[46px] rounded-2xl bg-amber-100 hover:bg-amber-200 text-slate-900 font-bold text-sm border border-amber-300 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Začni znova</span>
               </button>
               <button
                 type="button"
@@ -1229,16 +1321,14 @@ export default function App() {
 
       {/* Game Over Modal */}
       {phase === 'GAME_OVER' && (
-        <div onPointerDown={stopHudPointer} className="contents">
-          <GameOverModal
-            stats={runStats}
-            bestScore={highScores[selectedDifficulty]}
-            character={selectedCharacter}
-            difficulty={selectedDifficulty}
-            onPlayAgain={resetRunToReady}
-            onBackToMenu={handleBackToMenu}
-          />
-        </div>
+        <GameOverModal
+          stats={runStats}
+          bestScore={highScores[selectedDifficulty]}
+          character={selectedCharacter}
+          difficulty={selectedDifficulty}
+          onPlayAgain={resetRunToReady}
+          onBackToMenu={handleBackToMenu}
+        />
       )}
     </div>
   );

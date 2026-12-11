@@ -565,18 +565,70 @@ export function drawObstacles(
     const topHeight = obs.gapY - obs.gapHeight / 2;
     const bottomY = obs.gapY + obs.gapHeight / 2;
     const bottomHeight = PLAYABLE_HEIGHT - bottomY;
+    const isMoving = obs.oscAmp > 0;
 
     if (world === 'gozd') {
-      drawTreeObstacle(ctx, obs.x, 0, obs.width, topHeight, 'top', obs.seed);
-      drawTreeObstacle(ctx, obs.x, bottomY, obs.width, bottomHeight, 'bottom', obs.seed + 7);
+      drawTreeObstacle(ctx, obs.x, 0, obs.width, topHeight, 'top', obs.seed, obs.variant, isMoving);
+      drawTreeObstacle(
+        ctx,
+        obs.x,
+        bottomY,
+        obs.width,
+        bottomHeight,
+        'bottom',
+        obs.seed + 7,
+        obs.variant,
+        isMoving
+      );
     } else if (world === 'antarktika') {
-      drawIcicleObstacle(ctx, obs.x, 0, obs.width, topHeight, 'top', obs.seed);
-      drawIcicleObstacle(ctx, obs.x, bottomY, obs.width, bottomHeight, 'bottom', obs.seed + 5);
+      drawIcicleObstacle(
+        ctx,
+        obs.x,
+        0,
+        obs.width,
+        topHeight,
+        'top',
+        obs.seed,
+        obs.variant,
+        isMoving
+      );
+      drawIcicleObstacle(
+        ctx,
+        obs.x,
+        bottomY,
+        obs.width,
+        bottomHeight,
+        'bottom',
+        obs.seed + 5,
+        obs.variant,
+        isMoving
+      );
     } else {
-      drawRetroPipe(ctx, obs.x, 0, obs.width, topHeight, 'top');
-      drawRetroPipe(ctx, obs.x, bottomY, obs.width, bottomHeight, 'bottom');
+      drawRetroPipe(ctx, obs.x, 0, obs.width, topHeight, 'top', obs.variant, isMoving);
+      drawRetroPipe(ctx, obs.x, bottomY, obs.width, bottomHeight, 'bottom', obs.variant, isMoving);
     }
   }
+}
+
+function drawMovingMarker(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  side: 'top' | 'bottom'
+): void {
+  ctx.save();
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  const dir = side === 'top' ? -1 : 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + dir * 7);
+  ctx.lineTo(cx - 7, cy - dir * 3);
+  ctx.lineTo(cx + 7, cy - dir * 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawTreeObstacle(
@@ -586,17 +638,33 @@ function drawTreeObstacle(
   w: number,
   h: number,
   side: 'top' | 'bottom',
-  seed: number
+  seed: number,
+  variant: number,
+  isMoving: boolean
 ): void {
   if (h <= 4) return;
   ctx.save();
 
-  // Main wooden trunk
+  const isBirch = variant === 1;
+  const isPine = variant === 2;
+
   const woodGrad = ctx.createLinearGradient(x, 0, x + w, 0);
-  woodGrad.addColorStop(0, '#78350f');
-  woodGrad.addColorStop(0.3, '#a16207');
-  woodGrad.addColorStop(0.75, '#854d0e');
-  woodGrad.addColorStop(1, '#451a03');
+  if (isBirch) {
+    woodGrad.addColorStop(0, '#d6d3d1');
+    woodGrad.addColorStop(0.35, '#f5f5f4');
+    woodGrad.addColorStop(0.8, '#e7e5e4');
+    woodGrad.addColorStop(1, '#a8a29e');
+  } else if (isPine) {
+    woodGrad.addColorStop(0, '#5c2d0c');
+    woodGrad.addColorStop(0.35, '#7c3f14');
+    woodGrad.addColorStop(0.8, '#663310');
+    woodGrad.addColorStop(1, '#3b1806');
+  } else {
+    woodGrad.addColorStop(0, '#78350f');
+    woodGrad.addColorStop(0.3, '#a16207');
+    woodGrad.addColorStop(0.75, '#854d0e');
+    woodGrad.addColorStop(1, '#451a03');
+  }
 
   ctx.fillStyle = woodGrad;
   ctx.strokeStyle = '#291507';
@@ -607,29 +675,52 @@ function drawTreeObstacle(
   ctx.fill();
   ctx.stroke();
 
-  // Vertical bark grain lines
-  ctx.strokeStyle = 'rgba(41, 21, 7, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + w * 0.32, y + 10);
-  ctx.lineTo(x + w * 0.32, y + h - 14);
-  ctx.moveTo(x + w * 0.68, y + 16);
-  ctx.lineTo(x + w * 0.68, y + h - 10);
-  ctx.stroke();
-
-  // Wood knot
-  const knotY = side === 'top' ? y + h * 0.45 : y + h * 0.55;
-  if (h > 65) {
-    ctx.fillStyle = '#451a03';
+  // Bark detail
+  if (isBirch) {
+    ctx.fillStyle = '#44403c';
+    for (let by = y + 20; by < y + h - 22; by += 34) {
+      ctx.fillRect(x + 8 + ((by + seed) % 18), by, 14, 4);
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(41, 21, 7, 0.35)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(x + w * (seed % 2 === 0 ? 0.56 : 0.42), knotY, 6, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x + w * 0.32, y + 10);
+    ctx.lineTo(x + w * 0.32, y + h - 14);
+    ctx.moveTo(x + w * 0.68, y + 16);
+    ctx.lineTo(x + w * 0.68, y + h - 10);
+    ctx.stroke();
   }
 
-  // Leafy branch cluster near the gap opening (purely decorative overhang)
+  // Wood knot or cute forest mushroom
+  const knotY = side === 'top' ? y + h * 0.45 : y + h * 0.55;
+  if (h > 65) {
+    if (isPine) {
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#291507';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(x + w * 0.5, knotY, 8, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x + w * 0.46, knotY - 4, 1.8, 0, Math.PI * 2);
+      ctx.arc(x + w * 0.55, knotY - 3, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = isBirch ? '#57534e' : '#451a03';
+      ctx.beginPath();
+      ctx.ellipse(x + w * (seed % 2 === 0 ? 0.56 : 0.42), knotY, 6, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Leafy branch cluster near the gap opening
   const capY = side === 'top' ? y + h - 10 : y + 10;
-  const leafColor = '#16a34a';
-  const leafHighlight = '#4ade80';
+  const leafColor = isBirch ? '#eab308' : isPine ? '#15803d' : '#16a34a';
+  const leafHighlight = isBirch ? '#fef08a' : isPine ? '#22c55e' : '#4ade80';
 
   ctx.fillStyle = leafColor;
   ctx.strokeStyle = '#0f3d1e';
@@ -650,6 +741,10 @@ function drawTreeObstacle(
   ctx.arc(x + w * 0.5 - 4, capY + (side === 'top' ? -6 : 0), 8, 0, Math.PI * 2);
   ctx.fill();
 
+  if (isMoving && h > 36) {
+    drawMovingMarker(ctx, x + w * 0.5, side === 'top' ? y + h - 22 : y + 22, side);
+  }
+
   ctx.restore();
 }
 
@@ -660,24 +755,37 @@ function drawIcicleObstacle(
   w: number,
   h: number,
   side: 'top' | 'bottom',
-  seed: number
+  seed: number,
+  variant: number,
+  isMoving: boolean
 ): void {
   if (h <= 4) return;
   ctx.save();
 
   const iceGrad = ctx.createLinearGradient(x, 0, x + w, 0);
-  iceGrad.addColorStop(0, '#e0f2fe');
-  iceGrad.addColorStop(0.35, '#bae6fd');
-  iceGrad.addColorStop(0.8, '#38bdf8');
-  iceGrad.addColorStop(1, '#0284c7');
+  if (variant === 1) {
+    iceGrad.addColorStop(0, '#ccfbf1');
+    iceGrad.addColorStop(0.35, '#5eead4');
+    iceGrad.addColorStop(0.85, '#0d9488');
+    iceGrad.addColorStop(1, '#115e59');
+  } else if (variant === 2) {
+    iceGrad.addColorStop(0, '#ede9fe');
+    iceGrad.addColorStop(0.35, '#a5b4fc');
+    iceGrad.addColorStop(0.85, '#6366f1');
+    iceGrad.addColorStop(1, '#3730a3');
+  } else {
+    iceGrad.addColorStop(0, '#e0f2fe');
+    iceGrad.addColorStop(0.35, '#bae6fd');
+    iceGrad.addColorStop(0.8, '#38bdf8');
+    iceGrad.addColorStop(1, '#0284c7');
+  }
 
   ctx.fillStyle = iceGrad;
   ctx.strokeStyle = '#0c4a6e';
   ctx.lineWidth = 2.8;
   ctx.lineJoin = 'round';
 
-  // Tapered icicle body that keeps hitbox fair along the column
-  const tipOffset = 22;
+  const tipOffset = variant === 1 ? 28 : 22;
   ctx.beginPath();
   if (side === 'top') {
     ctx.moveTo(x, y - 2);
@@ -701,14 +809,12 @@ function drawIcicleObstacle(
   ctx.fill();
   ctx.stroke();
 
-  // Glossy crystalline highlight streak
   ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
   const streakX = x + 10 + (seed % 2) * 4;
   ctx.beginPath();
   ctx.roundRect(streakX, y + 14, 7, Math.max(8, h - 34), 4);
   ctx.fill();
 
-  // Snowy base cuff away from the tip
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   if (side === 'top') {
@@ -719,6 +825,10 @@ function drawIcicleObstacle(
   ctx.fill();
   ctx.stroke();
 
+  if (isMoving && h > 36) {
+    drawMovingMarker(ctx, x + w * 0.5, side === 'top' ? y + h - 22 : y + 22, side);
+  }
+
   ctx.restore();
 }
 
@@ -728,7 +838,9 @@ function drawRetroPipe(
   y: number,
   w: number,
   h: number,
-  side: 'top' | 'bottom'
+  side: 'top' | 'bottom',
+  variant: number,
+  isMoving: boolean
 ): void {
   if (h <= 4) return;
   ctx.save();
@@ -736,39 +848,65 @@ function drawRetroPipe(
   const rimH = Math.min(26, h);
   const rimOverhang = 6;
 
-  // Pipe shaft gradient
   const pipeGrad = ctx.createLinearGradient(x, 0, x + w, 0);
-  pipeGrad.addColorStop(0, '#15803d');
-  pipeGrad.addColorStop(0.22, '#4ade80');
-  pipeGrad.addColorStop(0.45, '#22c55e');
-  pipeGrad.addColorStop(0.85, '#16a34a');
-  pipeGrad.addColorStop(1, '#14532d');
+  const rimGrad = ctx.createLinearGradient(x - rimOverhang, 0, x + w + rimOverhang, 0);
+
+  if (variant === 1) {
+    // Classic golden retro pipe
+    pipeGrad.addColorStop(0, '#b45309');
+    pipeGrad.addColorStop(0.22, '#fde047');
+    pipeGrad.addColorStop(0.48, '#f59e0b');
+    pipeGrad.addColorStop(1, '#78350f');
+
+    rimGrad.addColorStop(0, '#b45309');
+    rimGrad.addColorStop(0.22, '#fef08a');
+    rimGrad.addColorStop(0.5, '#f59e0b');
+    rimGrad.addColorStop(1, '#78350f');
+  } else if (variant === 2) {
+    // Crimson/coral retro pipe
+    pipeGrad.addColorStop(0, '#b91c1c');
+    pipeGrad.addColorStop(0.22, '#fca5a5');
+    pipeGrad.addColorStop(0.48, '#ef4444');
+    pipeGrad.addColorStop(1, '#7f1d1d');
+
+    rimGrad.addColorStop(0, '#b91c1c');
+    rimGrad.addColorStop(0.22, '#fecaca');
+    rimGrad.addColorStop(0.5, '#ef4444');
+    rimGrad.addColorStop(1, '#7f1d1d');
+  } else {
+    // Iconic green pipe
+    pipeGrad.addColorStop(0, '#15803d');
+    pipeGrad.addColorStop(0.22, '#4ade80');
+    pipeGrad.addColorStop(0.45, '#22c55e');
+    pipeGrad.addColorStop(0.85, '#16a34a');
+    pipeGrad.addColorStop(1, '#14532d');
+
+    rimGrad.addColorStop(0, '#15803d');
+    rimGrad.addColorStop(0.22, '#86efac');
+    rimGrad.addColorStop(0.5, '#22c55e');
+    rimGrad.addColorStop(1, '#14532d');
+  }
 
   ctx.fillStyle = pipeGrad;
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 3;
 
-  // Main shaft
   ctx.fillRect(x, y, w, h);
   ctx.strokeRect(x, y - (side === 'top' ? 2 : 0), w, h + 2);
 
-  // Specular vertical highlight band
   ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
   ctx.fillRect(x + 10, y, 8, h);
 
-  // Pipe rim near the gap
   const rimY = side === 'top' ? y + h - rimH : y;
-  const rimGrad = ctx.createLinearGradient(x - rimOverhang, 0, x + w + rimOverhang, 0);
-  rimGrad.addColorStop(0, '#15803d');
-  rimGrad.addColorStop(0.22, '#86efac');
-  rimGrad.addColorStop(0.5, '#22c55e');
-  rimGrad.addColorStop(1, '#14532d');
-
   ctx.fillStyle = rimGrad;
   ctx.beginPath();
   ctx.roundRect(x - rimOverhang, rimY, w + rimOverhang * 2, rimH, 4);
   ctx.fill();
   ctx.stroke();
+
+  if (isMoving && h > 36) {
+    drawMovingMarker(ctx, x + w * 0.5, side === 'top' ? y + h - 13 : y + 13, side);
+  }
 
   ctx.restore();
 }

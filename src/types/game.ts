@@ -4,12 +4,13 @@ export type DifficultyId = 'otroci' | 'klasika';
 export type GamePhase = 'MENU' | 'READY' | 'PLAYING' | 'PAUSED' | 'DYING' | 'GAME_OVER';
 export type BonusType = 'star' | 'snack' | 'shield';
 
-export const APP_VERSION = 'v1.1.0';
-export const APP_VERSION_NAME = 'Različica 1.1 · Nivojski Polet';
+export const APP_VERSION = 'v1.2.0';
+export const APP_VERSION_NAME = 'Različica 1.2 · Naključne ovire';
 export const APP_CHANGELOG =
-  'Postopno naraščanje težavnosti, ciljne črte Level 1/2/3, zvoki in perje ob trku ter ikona za namizje';
+  'Gumb Začni znova, naključne in premične ovire ter 5-sekundni ščit';
 
 export const OBSTACLES_PER_LEVEL = 7;
+export const SHIELD_DURATION = 5.0;
 
 export interface CharacterConfig {
   id: CharacterId;
@@ -51,7 +52,12 @@ export interface Obstacle {
   x: number;
   width: number;
   gapY: number;
+  baseGapY: number;
   gapHeight: number;
+  oscAmp: number;
+  oscSpeed: number;
+  oscPhase: number;
+  variant: number;
   passed: boolean;
   seed: number;
 }
