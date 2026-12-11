@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, RotateCcw, Trophy } from 'lucide-react';
 import {
+  APP_AUTHOR,
   APP_VERSION_NAME,
   CHARACTERS,
   CharacterId,
@@ -103,7 +104,9 @@ export function GameOverModal({
           </button>
         </div>
 
-        <p className="text-[11px] text-slate-400 font-medium">{APP_VERSION_NAME}</p>
+        <p className="text-[11px] text-slate-400 font-medium">
+          {APP_VERSION_NAME} · <span className="font-semibold text-slate-500">{APP_AUTHOR}</span>
+        </p>
       </div>
     </div>
   );

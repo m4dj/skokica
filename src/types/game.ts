@@ -4,10 +4,10 @@ export type DifficultyId = 'otroci' | 'klasika';
 export type GamePhase = 'MENU' | 'READY' | 'PLAYING' | 'PAUSED' | 'DYING' | 'GAME_OVER';
 export type BonusType = 'star' | 'snack' | 'shield';
 
-export const APP_VERSION = 'v1.4.0';
-export const APP_VERSION_NAME = 'Različica 1.4 · Samodejne posodobitve in Bananko';
-export const APP_CHANGELOG =
-  'Samodejno posodabljanje aplikacije, redkejši ščit in zanesljivi Bananko od 2. nivoja';
+export const APP_VERSION = 'v1.4.1';
+export const APP_VERSION_NAME = 'Različica 1.4.1 · Podpis izdelave';
+export const APP_CHANGELOG = 'Dodana opomba Izdelava by m4dj v nogo igre';
+export const APP_AUTHOR = 'Izdelava by m4dj';
 
 export const OBSTACLES_PER_LEVEL = 7;
 export const SHIELD_DURATION = 5.0;
