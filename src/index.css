@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #0f172a;
+  }
+}
+
+.font-display {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.game-text-shadow {
+  text-shadow: 0 3px 0 rgba(15, 23, 42, 0.35), 0 6px 14px rgba(15, 23, 42, 0.25);
+}
+
+.hud-score-outline {
+  text-shadow:
+    -2px -2px 0 #0f172a,
+     2px -2px 0 #0f172a,
+    -2px  2px 0 #0f172a,
+     2px  2px 0 #0f172a,
+     0px  4px 0 rgba(15, 23, 42, 0.45);
+}

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="65%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#fef9c3"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.82" cy="0.2" r="0.32">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="60%" stop-color="#fde047" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full bleed rounded sky background -->
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+  <rect width="512" height="512" rx="112" fill="url(#sun)"/>
+
+  <!-- Fluffy cloud -->
+  <g fill="#ffffff" opacity="0.92">
+    <circle cx="130" cy="360" r="46"/>
+    <circle cx="185" cy="342" r="56"/>
+    <circle cx="248" cy="358" r="46"/>
+    <circle cx="365" cy="145" r="28"/>
+    <circle cx="402" cy="136" r="34"/>
+    <circle cx="436" cy="148" r="26"/>
+  </g>
+
+  <!-- Green meadow curve at bottom -->
+  <path d="M 0 420 Q 256 385 512 420 L 512 512 L 0 512 Z" fill="#22c55e"/>
+  <path d="M 0 434 Q 256 400 512 434 L 512 512 L 0 512 Z" fill="#16a34a"/>
+
+  <!-- Cute Birdy mascot centered -->
+  <g transform="translate(244, 248)">
+    <!-- Tail -->
+    <path d="M -95 -12 L -162 -52 L -144 -2 L -166 40 L -90 34 Z" fill="#0284c7" stroke="#0f172a" stroke-width="14" stroke-linejoin="round"/>
+    <!-- Head crest -->
+    <path d="M -12 -96 Q -48 -155 12 -136 Q 36 -150 30 -96 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="14" stroke-linejoin="round"/>
+    <!-- Body -->
+    <ellipse cx="0" cy="0" rx="122" ry="104" fill="#0ea5e9" stroke="#0f172a" stroke-width="14"/>
+    <!-- Belly -->
+    <ellipse cx="18" cy="36" rx="78" ry="54" fill="#bae6fd"/>
+    <!-- Rosy cheek -->
+    <ellipse cx="42" cy="24" rx="26" ry="18" fill="#fb7185" opacity="0.62"/>
+    <!-- Eye -->
+    <circle cx="54" cy="-30" r="36" fill="#ffffff" stroke="#0f172a" stroke-width="12"/>
+    <circle cx="63" cy="-30" r="19" fill="#0f172a"/>
+    <circle cx="70" cy="-40" r="8" fill="#ffffff"/>
+    <!-- Orange beak -->
+    <path d="M 96 -12 L 166 12 L 96 36 Z" fill="#f59e0b" stroke="#0f172a" stroke-width="13" stroke-linejoin="round"/>
+    <!-- Wing -->
+    <ellipse cx="-24" cy="14" rx="68" ry="44" transform="rotate(-14 -24 14)" fill="#38bdf8" stroke="#0f172a" stroke-width="13"/>
+  </g>
+</svg>

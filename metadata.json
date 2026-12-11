@@ -1,0 +1,8 @@
+{
+  "name": "Veseli Polet",
+  "description": "Zabavna 2D arkadna igra za telefon, tablico in računalnik z izbiro likov, svetov in težavnosti.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
