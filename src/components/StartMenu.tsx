@@ -1,7 +1,6 @@
 import { Play, Trophy, Volume2, VolumeX } from 'lucide-react';
 import {
   APP_AUTHOR,
-  APP_CHANGELOG,
   APP_VERSION_NAME,
   CHARACTERS,
   CharacterId,
@@ -221,19 +220,13 @@ export function StartMenu({
           <PWAInstallButton />
         </div>
 
-        {/* Version name, changelog & author credit */}
-        <div
-          title={APP_CHANGELOG}
-          className="flex flex-col gap-1 border-t border-slate-200/70 pt-2 text-[11px] text-slate-500"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-            <span className="font-semibold text-slate-600">{APP_VERSION_NAME}</span>
-            <span className="truncate max-w-full">{APP_CHANGELOG}</span>
-          </div>
-          <div className="text-center font-display text-xs tracking-wide text-slate-500 pt-0.5">
+        {/* Version & author credit */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200/70 pt-2 text-[11px] text-slate-500">
+          <span className="font-semibold text-slate-600">{APP_VERSION_NAME}</span>
+          <span className="font-display text-xs tracking-wide text-slate-500">
             Izdelava by{' '}
             <span className="font-bold text-slate-800">{APP_AUTHOR.replace('Izdelava by ', '')}</span>
-          </div>
+          </span>
         </div>
       </div>
     </div>
