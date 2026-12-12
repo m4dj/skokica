@@ -4,9 +4,9 @@ export type DifficultyId = 'otroci' | 'klasika';
 export type GamePhase = 'MENU' | 'READY' | 'PLAYING' | 'PAUSED' | 'DYING' | 'GAME_OVER';
 export type BonusType = 'star' | 'snack' | 'shield';
 
-export const APP_VERSION = 'v1.4.2';
-export const APP_VERSION_NAME = 'Različica 1.4.2';
-export const APP_CHANGELOG = 'Čistejša noga začetnega zaslona z imenom različice in avtorjem';
+export const APP_VERSION = 'v1.4.3';
+export const APP_VERSION_NAME = 'Različica 1.4.3';
+export const APP_CHANGELOG = 'Opica Bananko skoči od veselja in pokaže palec gor, ko zadene lik';
 export const APP_AUTHOR = 'Izdelava by m4dj';
 
 export const OBSTACLES_PER_LEVEL = 7;
@@ -84,7 +84,7 @@ export interface BanankoEntity {
   id: number;
   x: number;
   y: number;
-  state: 'waiting' | 'winding' | 'thrown';
+  state: 'waiting' | 'winding' | 'thrown' | 'celebrating';
   windTimer: number;
   throwAnim: number;
   bobPhase: number;
@@ -92,6 +92,7 @@ export interface BanankoEntity {
 
 export interface BananaProjectile {
   id: number;
+  banankoId?: number;
   x: number;
   y: number;
   vx: number;

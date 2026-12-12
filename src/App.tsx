@@ -1150,6 +1150,7 @@ export default function App() {
 
               eng.bananas.push({
                 id: eng.nextBananaId++,
+                banankoId: bananko.id,
                 x: startX,
                 y: startY,
                 vx: bananaVx,
@@ -1184,6 +1185,43 @@ export default function App() {
                 absorbHitWithShield(false);
               } else {
                 crashed = true;
+                const thrower =
+                  eng.banankos.find((b) => b.id === banana.banankoId) ??
+                  eng.banankos.find((b) => b.state === 'thrown');
+                if (thrower) {
+                  thrower.state = 'celebrating';
+                  thrower.x = Math.max(58, Math.min(eng.logicalWidth - 58, thrower.x));
+                  soundEngine.playMonkeyCelebrate();
+                  eng.floatingTexts.push({
+                    x: thrower.x,
+                    y: thrower.y - 82,
+                    vy: -38,
+                    text: 'Juhu!',
+                    color: '#4ade80',
+                    life: 0,
+                    maxLife: 1.1,
+                    scale: 1.15,
+                  });
+                  const cheerColors = ['#facc15', '#4ade80', '#38bdf8', '#fb7185'];
+                  for (let i = 0; i < 12; i++) {
+                    const ang = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7;
+                    const spd = 70 + Math.random() * 115;
+                    eng.particles.push({
+                      x: thrower.x,
+                      y: thrower.y - 40,
+                      vx: Math.cos(ang) * spd,
+                      vy: Math.sin(ang) * spd - 45,
+                      size: 4 + Math.random() * 2.5,
+                      alpha: 1,
+                      life: 0,
+                      maxLife: 0.75 + Math.random() * 0.35,
+                      color: cheerColors[i % cheerColors.length],
+                      rotation: Math.random() * Math.PI * 2,
+                      vr: (Math.random() - 0.5) * 10,
+                      kind: 'confetti',
+                    });
+                  }
+                }
                 eng.floatingTexts.push({
                   x: eng.playerX,
                   y: Math.max(95, eng.playerY - 34),
@@ -1259,13 +1297,19 @@ export default function App() {
         eng.playerY += eng.playerVy * dt;
         eng.playerRotation = Math.min(Math.PI * 0.55, eng.playerRotation + dt * 7);
 
+        const hasCelebratingMonkey = eng.banankos.some(
+          (b) => b.state === 'celebrating'
+        );
+        const minGroundWait = hasCelebratingMonkey ? 1.1 : 0.42;
+        const maxAirWait = hasCelebratingMonkey ? 1.25 : 0.72;
+
         const groundStop = PLAYABLE_HEIGHT - PLAYER_BASE_RADIUS * 0.85;
         if (eng.playerY >= groundStop) {
           eng.playerY = groundStop;
-          if (eng.dyingTimer >= 0.42) {
+          if (eng.dyingTimer >= minGroundWait) {
             finishRunAsGameOver();
           }
-        } else if (eng.dyingTimer >= 0.72) {
+        } else if (eng.dyingTimer >= maxAirWait) {
           finishRunAsGameOver();
         }
       }

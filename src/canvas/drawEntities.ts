@@ -663,7 +663,7 @@ export interface DrawBanankoOptions {
   world: WorldId;
   time: number;
   scale?: number;
-  state?: 'waiting' | 'winding' | 'thrown';
+  state?: 'waiting' | 'winding' | 'thrown' | 'celebrating';
   throwAnim?: number;
   facingLeft?: boolean;
 }
@@ -684,8 +684,17 @@ export function drawBananko(
   } = opts;
 
   const isWinter = world === 'antarktika';
-  const bounce = Math.sin(time * 5.2) * 2.2;
-  const lean = state === 'winding' ? 0.16 : state === 'thrown' ? -0.18 : 0;
+  const isCelebrating = state === 'celebrating';
+  const bounce = isCelebrating
+    ? -Math.abs(Math.sin(time * 10.5)) * 22
+    : Math.sin(time * 5.2) * 2.2;
+  const lean = isCelebrating
+    ? Math.sin(time * 10.5) * 0.08
+    : state === 'winding'
+      ? 0.16
+      : state === 'thrown'
+        ? -0.18
+        : 0;
 
   ctx.save();
   ctx.translate(x, y + bounce);
@@ -698,7 +707,7 @@ export function drawBananko(
   ctx.lineCap = 'round';
 
   // Curled monkey tail sticking out behind (right side when facing left)
-  const tailWag = Math.sin(time * 5.5) * 4;
+  const tailWag = isCelebrating ? Math.sin(time * 14) * 7 : Math.sin(time * 5.5) * 4;
   ctx.strokeStyle = '#78350f';
   ctx.lineWidth = 6.5;
   ctx.beginPath();
@@ -715,11 +724,12 @@ export function drawBananko(
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 2.6;
 
-  // Sitting/standing feet on the ground
+  // Sitting/standing feet on the ground (tucked slightly while jumping)
+  const footLift = isCelebrating ? 2 : 0;
   ctx.fillStyle = isWinter ? '#1e293b' : '#fcd34d';
   ctx.beginPath();
-  ctx.ellipse(-9, -3, 8, 4.5, -0.15, 0, Math.PI * 2);
-  ctx.ellipse(7, -3, 8, 4.5, 0.15, 0, Math.PI * 2);
+  ctx.ellipse(-9, -3 + footLift, 8, 4.5, isCelebrating ? -0.35 : -0.15, 0, Math.PI * 2);
+  ctx.ellipse(7, -3 + footLift, 8, 4.5, isCelebrating ? 0.35 : 0.15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -784,10 +794,16 @@ export function drawBananko(
   ctx.ellipse(-2, -33, 11.5, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Expressive eyes
+  // Expressive eyes (happy ^ ^ arches when celebrating!)
   const isBlinking = Math.sin(time * 2.1 + 1.2) > 0.965;
   for (const ex of [-5.5, 3]) {
-    if (isBlinking) {
+    if (isCelebrating) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(ex, -40.5, 3.4, Math.PI + 0.25, -0.25);
+      ctx.stroke();
+    } else if (isBlinking) {
       ctx.beginPath();
       ctx.moveTo(ex - 2.5, -42);
       ctx.lineTo(ex + 2.5, -42);
@@ -811,7 +827,7 @@ export function drawBananko(
     }
   }
 
-  // Cute nostrils & cheeky grin
+  // Cute nostrils & cheeky grin (big open laugh when celebrating)
   ctx.fillStyle = '#78350f';
   ctx.beginPath();
   ctx.arc(-4.5, -35.5, 1.3, 0, Math.PI * 2);
@@ -820,9 +836,18 @@ export function drawBananko(
 
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(-2.5, -33.5, 6.2, 0.15, Math.PI - 0.15);
-  ctx.stroke();
+  if (isCelebrating) {
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(-2.5, -33, 6.8, 0.05, Math.PI - 0.05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(-2.5, -33.5, 6.2, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+  }
 
   // Cozy winter scarf & beanie on Antarktika!
   if (isWinter) {
@@ -868,43 +893,99 @@ export function drawBananko(
     ctx.stroke();
   }
 
-  // Throwing arm & held banana (before throwing)
-  let armAngle = -0.3 + Math.sin(time * 4) * 0.12;
-  if (state === 'winding') {
-    armAngle = 1.05; // Wound back ready to throw!
-  } else if (state === 'thrown') {
-    armAngle = -1.25 + throwAnim * 0.4;
-  }
-
-  ctx.save();
-  ctx.translate(-9, -22);
-  ctx.rotate(armAngle);
-
-  ctx.fillStyle = isWinter ? '#0284c7' : '#92400e';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(-12, -3.5, 14, 7, 3.5);
-  ctx.fill();
-  ctx.stroke();
-
-  // Mitten or monkey paw
-  ctx.fillStyle = isWinter ? '#ef4444' : '#fde68a';
-  ctx.beginPath();
-  ctx.arc(-13, 0, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Banana in hand while waiting or winding up!
-  if (state !== 'thrown') {
+  // Cheerful golden sparkle bursts above Bananko when celebrating
+  if (isCelebrating) {
     ctx.save();
-    ctx.translate(-16, -5);
-    ctx.rotate(-0.45);
-    drawBananaShape(ctx, 0.78);
+    const sparkleY = isWinter ? -76 : -62;
+    for (let i = -1; i <= 1; i++) {
+      const sx = i * 16;
+      const sy = sparkleY - Math.abs(i) * 4 + Math.sin(time * 12 + i) * 2.5;
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      drawStarShape(ctx, sx, sy, 4, 5.5, 2.2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  ctx.restore();
+  // Throwing arm & held banana OR proud Thumbs-Up celebration arm
+  if (isCelebrating) {
+    ctx.save();
+    ctx.translate(-11, -24);
+    ctx.rotate(0.45 + Math.sin(time * 11) * 0.14);
+
+    // Forearm raised forward/up
+    ctx.fillStyle = isWinter ? '#0284c7' : '#92400e';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-13, -3.5, 14, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Thumbs-up hand (or winter mitten!)
+    ctx.save();
+    ctx.translate(-15, -1);
+    ctx.rotate(-0.45);
+    ctx.fillStyle = isWinter ? '#ef4444' : '#fde68a';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+
+    // Closed fist
+    ctx.beginPath();
+    ctx.roundRect(-5.5, -4.5, 10, 9.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Upright thumb pointing up!
+    ctx.beginPath();
+    ctx.roundRect(-2.5, -13.5, 5.2, 10.5, 2.6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  } else {
+    let armAngle = -0.3 + Math.sin(time * 4) * 0.12;
+    if (state === 'winding') {
+      armAngle = 1.05; // Wound back ready to throw!
+    } else if (state === 'thrown') {
+      armAngle = -1.25 + throwAnim * 0.4;
+    }
+
+    ctx.save();
+    ctx.translate(-9, -22);
+    ctx.rotate(armAngle);
+
+    ctx.fillStyle = isWinter ? '#0284c7' : '#92400e';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-12, -3.5, 14, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mitten or monkey paw
+    ctx.fillStyle = isWinter ? '#ef4444' : '#fde68a';
+    ctx.beginPath();
+    ctx.arc(-13, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Banana in hand while waiting or winding up!
+    if (state !== 'thrown') {
+      ctx.save();
+      ctx.translate(-16, -5);
+      ctx.rotate(-0.45);
+      drawBananaShape(ctx, 0.78);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 

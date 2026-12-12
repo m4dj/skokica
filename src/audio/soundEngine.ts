@@ -512,6 +512,33 @@ class SoundEngine {
     whoosh.stop(now + 0.24);
   }
 
+  public playMonkeyCelebrate(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Happy celebratory monkey chatter ("u-u-a-a!")
+    const cheers = [
+      { t: 0.08, f1: 480, f2: 760, dur: 0.08 },
+      { t: 0.18, f1: 560, f2: 920, dur: 0.08 },
+      { t: 0.28, f1: 680, f2: 1180, dur: 0.13 },
+    ];
+    for (const c of cheers) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(c.f1, now + c.t);
+      osc.frequency.exponentialRampToValueAtTime(c.f2, now + c.t + c.dur);
+      gain.gain.setValueAtTime(0.001, now + c.t);
+      gain.gain.linearRampToValueAtTime(0.15, now + c.t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + c.t + c.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + c.t);
+      osc.stop(now + c.t + c.dur + 0.01);
+    }
+  }
+
   public playNewRecord(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
